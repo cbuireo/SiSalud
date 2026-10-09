@@ -69,7 +69,7 @@ function formatearFechaParaSQL(fechaStr) {
     // --------------------------------------------------------------------------
     // PASO 6.1: Hacer CLIC real en el menú principal "Auditoria Médica"
     // --------------------------------------------------------------------------
-    const menuAuditoriaMedica = page.locator('a[href="./wwauditoria"], td.ThemeClassicMainItemText:has-text("Auditoria Médica")').first();
+    const menuAuditoriaMedica = page.locator('a[href="./wwautorizacion"]').first();
     await menuAuditoriaMedica.waitFor({ state: 'visible', timeout: 10000 });
     
     console.log('Haciendo clic físico en "Auditoria Médica" para forzar el despliegue...');
@@ -78,42 +78,42 @@ function formatearFechaParaSQL(fechaStr) {
     await page.waitForTimeout(1500); // Pausa para que el DOM dibuje las sub-opciones verticales
 
     // --------------------------------------------------------------------------
-    // PASO 6.2: Buscar e interactuar con "Comunicación" usando tu ruta exacta
+    // PASO 6.2: Buscar e interactuar con "Informes" usando tu ruta exacta
     // --------------------------------------------------------------------------
-    console.log('Buscando el botón "Comunicación" en la lista desplegada...');
+    console.log('Buscando el botón "Informes" en la lista desplegada...');
     
-    const xpathComunicacion = 'xpath=/html/body/form/table/tbody/tr[4]/td/table/tbody/tr[1]/td[1]/table/tbody/tr[2]/td[1]/table/tbody/tr[1]/td/table/tbody/tr[2]/td/div/div/table/tbody/tr[7]/td[2]';
-    const celdaComunicacion = page.locator(xpathComunicacion);
+    const xpathInformes = 'xpath=/html/body/form/table/tbody/tr[4]/td/table/tbody/tr[1]/td[1]/table/tbody/tr[2]/td[1]/table/tbody/tr[1]/td/table/tbody/tr[2]/td/div/div/table/tbody/tr[15]';
+    const celdaInformes = page.locator(xpathInformes);
     
-    // Esperamos a que la celda de Comunicación aparezca en esta lista
-    await celdaComunicacion.waitFor({ state: 'visible', timeout: 5000 });
+    // Esperamos a que la celda de Informes aparezca en esta lista
+    await celdaInformes.waitFor({ state: 'visible', timeout: 5000 });
     
-    console.log('Posando el mouse sobre "Comunicación" para abrir la segunda lista...');
+    console.log('Posando el mouse sobre "Informes" para abrir la segunda lista...');
     // Aquí sí hacemos hover para que se abra la lista secundaria flotante al costado
-    await celdaComunicacion.click({ force: true }); 
+    await celdaInformes.click({ force: true }); 
     await page.waitForTimeout(1500); 
 
        // --------------------------------------------------------------------------
-    // PASO 6.3: Selección del Filtro "Padrón Afiliados" y Descarga
+    // PASO 6.3: Selección del Filtro "informes" y Descarga
     // --------------------------------------------------------------------------
     console.log('Pantalla de filtros cargada. Buscando el menú desplegable...');
 
-    // Localizamos el elemento <select> que contiene la opción del Padrón
-    // Buscamos cualquier select que tenga adentro la opción con valor "PA"
-    const selectorFiltro = page.locator('select:has(option[value="PA"])');
+    // Localizamos el elemento <select> que contiene la opción de Informes
+    // Buscamos cualquier select que tenga adentro la opción con valor "InformeAuditoriaMedica"
+    const selectorFiltro = page.locator('select:has(option[value="InformeAuditoriaMedica"])');
     await selectorFiltro.waitFor({ state: 'visible', timeout: 10000 });
 
-    console.log('Seleccionando "Padrón Afiliados" del combo de opciones...');
-    // 💡 Seleccionamos de forma directa usando su atributo value="PA"
-    await selectorFiltro.selectOption('PA');
+    console.log('Seleccionando "InformeAuditoriaMedica" del combo de opciones...');
+    // 💡 Seleccionamos de forma directa usando su atributo value="InformeAuditoriaMedica"
+    await selectorFiltro.selectOption('InformeAuditoriaMedica');
     await page.waitForTimeout(1500); // Pausa breve por si la web recarga algo al cambiar de opción
 
         // --------------------------------------------------------------------------
     // PASO 6.4: Ejecutar Búsqueda y Borrado Masivo con Aceptación de Alertas
     // --------------------------------------------------------------------------
-    console.log('Presionando el botón de búsqueda/filtrado para listar registros...');
-    await page.locator('input[name="SEARCHBUTTON"]').click({ force: true }); 
-    await page.waitForLoadState('networkidle');
+   // console.log('Presionando el botón de búsqueda/filtrado para listar registros...');
+   // await page.locator('input[name="SEARCHBUTTON"]').click({ force: true }); 
+    //await page.waitForLoadState('networkidle');
 
     console.log('Resultados cargados. Activando el interceptor de confirmaciones...');
     await page.waitForTimeout(2000);
@@ -127,7 +127,7 @@ function formatearFechaParaSQL(fechaStr) {
 
     // Definimos el selector exacto basándonos en la grilla dinámica de GeneXus
     // Reemplazá 'vELIMINAR_0001' por el name o id real de tu botón de borrado si varía
-    const botonBorrarFila1 = page.locator('input[name="vDOWNLOAD_0001_DELETE"], input[name="vDELETE_0001"], #vDELETE_0001').first();
+    const botonBorrarFila1 = page.locator('input[name="W0036W0010vELIMINARINFORME_0001"], input[name="W0036W0010vELIMINARINFORME_0001"], #W0036W0010vELIMINARINFORME_0001').first();
     
     let contadorBorrados = 0;
     let registrosPendientes = true;
