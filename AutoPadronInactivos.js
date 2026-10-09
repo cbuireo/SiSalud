@@ -99,13 +99,13 @@ function formatearFechaParaSQL(fechaStr) {
     console.log('Pantalla de filtros cargada. Buscando el menú desplegable...');
 
     // Localizamos el elemento <select> que contiene la opción del Padrón
-    // Buscamos cualquier select que tenga adentro la opción con valor "PA"
-    const selectorFiltro = page.locator('select:has(option[value="PA"])');
+    // Buscamos cualquier select que tenga adentro la opción con valor "x1"
+    const selectorFiltro = page.locator('select:has(option[value="X1"])');
     await selectorFiltro.waitFor({ state: 'visible', timeout: 10000 });
 
-    console.log('Seleccionando "Padrón Afiliados" del combo de opciones...');
-    // 💡 Seleccionamos de forma directa usando su atributo value="PA"
-    await selectorFiltro.selectOption('PA');
+    console.log('Seleccionando "Padrón Afiliados Inactivos" del combo de opciones...');
+    // 💡 Seleccionamos de forma directa usando su atributo value="X1"
+    await selectorFiltro.selectOption('X1');
     await page.waitForTimeout(1500); // Pausa breve por si la web recarga algo al cambiar de opción
 
     // --------------------------------------------------------------------------
@@ -201,8 +201,8 @@ async function procesarCsvPostgres(archivoRuta) {
           await clientePg.connect();
           console.log('¡Conectado a PostgreSQL con éxito para el Padrón!');
 
-          console.log('Vaciando la tabla raw_sisalud_dev.padron mediante TRUNCATE...');
-          await clientePg.query('TRUNCATE TABLE raw_sisalud_dev.padron;');
+          console.log('Vaciando la tabla raw_sisalud_dev.padron_inactivos mediante TRUNCATE...');
+          await clientePg.query('TRUNCATE TABLE raw_sisalud_dev.padron_inactivos;');
           console.log('Tabla vaciada con éxito.');
 
 
@@ -210,15 +210,15 @@ async function procesarCsvPostgres(archivoRuta) {
 
            // 💡 Consulta parametrizada actualizada: Agregada tu columna al principio (\$1)
           const queryFinalPadron = `
-            INSERT INTO raw_sisalud_dev.padron (
+            INSERT INTO raw_sisalud_dev.padron_inactivos (
               _fila_origen, origen, nro_afiliado, orden, apellido_y_nombre, sexo, fecha_nacimiento, edad, estado_civil, 
-              tipo_documento, nro_documento, cuil, nacionalidad, domicilio, localidad, codigo_postal, telefono, mail,mail_app, 
+              tipo_documento, nro_documento, cuil, nacionalidad, domicilio, localidad, codigo_postal, telefono, mail, 
               parentesco, cuit_titular, cuit_empleador, tipo_relacion_laboral, discapacitado, tipo_iva, "plan", categoria, 
               fecha_inicio_prestaciones, fecha_alta_plan, fecha_alta_sss, promotor, provincia, activo_sindicato, activo_mutual,
                gerenciadora, delegacion
             ) VALUES (
               $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 
-              $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36
+              $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35
             );
           `;
 
@@ -254,24 +254,24 @@ async function procesarCsvPostgres(archivoRuta) {
               fila[14] ? fila[14].trim() : null, // \$16 codigo_postal
               fila[15] ? fila[15].trim() : null, // \$17 telefono
               fila[16] ? fila[16].trim() : null, // \$18 mail
-              fila[17] ? fila[17].trim() : null, // \$19 mail_app
-              fila[18] ? fila[18].trim() : null, // \$20 parentesco
-              vCuitTitular,                     // \$21 cuit_titular
-              vCuitEmpleador,                   // \$22 cuit_empleador
-              fila[21] ? fila[21].trim() : null, // \$23 tipo_relacion_laboral
-              fila[22] ? fila[22].trim() : null, // \$24 discapacitado
-              fila[23] ? fila[23].trim() : null, // \$25 tipo_iva
-              fila[24] ? fila[24].trim() : null, // \$26 plan
-              fila[25] ? fila[25].trim() : null, // \$27 categoria
-              limpiarFechaPadron(fila[26]),     // \$28 fecha_inicio_prestaciones
-              limpiarFechaPadron(fila[27]),     // \$29 fecha_alta_plan
-              limpiarFechaPadron(fila[28]),     // \$30 fecha_alta_sss
-              fila[29] ? fila[29].trim() : null, // \$31 promotor
-              fila[30] ? fila[30].trim() : null, // \$32 provincia
-              fila[31] ? fila[31].trim() : null, // \$33 activo_sindicato
-              fila[32] ? fila[32].trim() : null, // \$34 activo_mutual
-              fila[33] ? fila[33].trim() : null, // \$35 gerenciadora
-              fila[34] ? fila[34].trim() : null  // \$36 delegacion
+              fila[17] ? fila[17].trim() : null, // \$19 parentesco
+              fila[18] ? fila[18].trim() : null, // \$20 cuit_titular 
+              vCuitTitular,                     // \$21 cuit_empleador 
+              vCuitEmpleador,                   // \$22 tipo_relacion_laboral
+              fila[21] ? fila[21].trim() : null, // \$23 discapacitado
+              fila[22] ? fila[22].trim() : null, // \$24 tipo_iva
+              fila[23] ? fila[23].trim() : null, // \$25 plan
+              fila[24] ? fila[24].trim() : null, // \$26 categoria
+              fila[25] ? fila[25].trim() : null, // \$27 fecha_inicio_prestaciones
+              limpiarFechaPadron(fila[26]),     // \$28 fecha_alta_plan
+              limpiarFechaPadron(fila[27]),     // \$29 fecha_alta_sss
+              limpiarFechaPadron(fila[28]),     // \$30 promotor
+              fila[29] ? fila[29].trim() : null, // \$31 provincia
+              fila[30] ? fila[30].trim() : null, // \$32 activo_sindicato
+              fila[31] ? fila[31].trim() : null, // \$33 activo_mutual
+              fila[32] ? fila[32].trim() : null, // \$34 gerenciadora
+              fila[33] ? fila[33].trim() : null, // \$35 delegacion
+              
             ];
 
             try {
