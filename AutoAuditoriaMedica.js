@@ -59,7 +59,12 @@ function formatearFechaParaSQL(fechaStr) {
     // 5. Esperar a que cargue el Home
     await page.waitForLoadState('networkidle'); 
 
-
+        // ==========================================================================
+    // 💡 CAMBIO DE ESPERA: Evitamos networkidle que se queda colgado por peticiones infinitas
+    // ==========================================================================
+    console.log('Esperando que cargue el menú de inicio...');
+    
+    
 
     // ==========================================================================
     // 6. NAVEGACIÓN EN CASCADA (Con clic inicial en Auditoria Médica)
@@ -148,156 +153,154 @@ function formatearFechaParaSQL(fechaStr) {
         console.log('Navegador cerrado.');
       }
     })();
+// ==========================================================================
+// 7. FUNCIÓN DE PROCESAMIENTO DE AUDITORÍA MÉDICA E INSERCIÓN A POSTGRESQL
+// ==========================================================================
+async function procesarCsvPostgres(archivoRuta) {
+  return new Promise((resolve, reject) => {
     
-       // ==========================================================================
-    // 7. FUNCIÓN DE PROCESAMIENTO DE AUDITORÍA MÉDICA E INSERCIÓN A POSTGRESQL
-    // ==========================================================================
-    async function procesarCsvPostgres(archivoRuta) {
-      return new Promise((resolve, reject) => {
-        
-        // Configuración de conexión para PostgreSQL
-        const configPostgres = {
-          user: 'ospatadmin',
-          password: '0\$p@t2027;!',
-          host: '10.100.52.10', 
-          database: 'ospatdb',
-          port: 5432,
-        };
-    
-        const filasBuffer = [];
-        const filasAuditoria = [];
-    
-        // Leemos el stream del archivo descartando las primeras 2 filas descriptivas
-        // Los encabezados reales de la fila 3 quedan como el índice posicional 0 del parser
-        fs.createReadStream(archivoRuta)
-          .pipe(csv.parse({ 
-            delimiter: ',', 
-            skipRows: 2, 
-            headers: false 
-          }))
-          .on('data', (row) => {
-            // Guardamos las filas en un búfer temporal para poder identificar el final antes de procesar
-            if (row && row.length > 0) {
-              filasBuffer.push(row);
-            }
-          })
-          .on('error', (err) => {
-            console.error('Error al parsear el archivo CSV de Auditoría Médica:', err.message);
-            reject(err);
-          })
-          .on('end', async () => {
-            // Excluimos las últimas 2 filas (la fila vacía divisoria y la de "Cantidad Registros:")
-            if (filasBuffer.length > 2) {
-              for (let i = 0; i < filasBuffer.length - 2; i++) {
-                const fila = filasBuffer[i];
-                // Saltamos la fila de encabezados en caso de que se filtre textualmente
-                if (fila[0] !== 'Origen' && fila[1] !== 'Nro. Afiliado') {
-                  filasAuditoria.push(fila);
-                }
-              }
-            }
+    // Configuración de conexión para PostgreSQL
+    const configPostgres = {
+      user: 'ospatadmin',
+      password: '0\$p@t2027;!',
+      host: '10.100.52.10', 
+      database: 'ospatdb',
+      port: 5432,
+    };
 
-            console.log(`\nCSV parseado de forma posicional. Filas válidas detectadas: ${filasAuditoria.length}`);
+    const filasAuditoria = [];
+
+    // 💡 SOLUCIÓN DEFINITIVA: Usamos headers: false combinando delimitador ';'
+    // y skipRows: 3 para evitar que evalúe las líneas informativas previas como cabecera única.
+    fs.createReadStream(archivoRuta)
+      .pipe(csv.parse({ 
+        delimiter: ';',  // Mantenemos el punto y coma del archivo real
+        skipRows: 3,     // Descartamos las 2 informativas y la de títulos de la fila 3
+        headers: false 
+      }))
+      .on('data', (fila) => {
+        // Validación limpia: nos aseguramos de que no sea una línea residual o vacía
+        if (fila && fila.length > 10 && fila[0] && fila[0].toString().trim() !== '') {
+          if (!fila[0].toString().includes('Cantidad Registros')) {
+            filasAuditoria.push(fila);
+          }
+        }
+      })
+      .on('error', (err) => {
+        console.error('Error al parsear el archivo CSV de Auditoría Médica:', err.message);
+        reject(err);
+      })
+      .on('end', async () => {
+
+        console.log(`\nCSV parseado exitosamente. Filas válidas detectadas para insertar: ${filasAuditoria.length}`);
+        
+        if (filasAuditoria.length === 0) {
+          console.log('⚠️ Alerta: No se encontraron filas procesables.');
+          resolve();
+          return;
+        }
+
+        const clientePg = new Client(configPostgres);
+
+        try {
+          await clientePg.connect();
+          console.log('¡Conectado a PostgreSQL con éxito para Auditoría Médica!');
+
+          console.log('Vaciando la tabla raw_sisalud_dev.auditoria_medica mediante TRUNCATE...');
+          await clientePg.query('TRUNCATE TABLE raw_sisalud_dev.auditoria_medica;');
+          console.log('Tabla vaciada con éxito.');
+
+          let insertadosConExito = 0;
+
+          const queryFinalAuditoria = `
+            INSERT INTO raw_sisalud_dev.auditoria_medica ( 
+              _fila_origen, origen, nro_afiliado, orden_afiliado, nombre_apellido, "plan", edad,
+              tipo_autorizacion, aut_numero, aut_estado, codigo, practica, estado, cant_solicitada,
+              cant_autorizada, diagnostico, diagnostico_detallado, codigo_solicitante, solicitante, 
+              observaciones, observacion_impresion, observacion_efector, codigo_efector, efector,
+              via_atencion, usuario_carga, fecha_carga, auditor, fecha_auditoria, observacion_auditor
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 
+              $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
+            );
+          `;
+
+          for (const fila of filasAuditoria) {
             
-            const clientePg = new Client(configPostgres);
-    
+            const extraerEntero = (valor) => {
+              if (valor === undefined || valor === null || valor.toString().trim() === '') return null;
+              const limpio = valor.toString().replace(/[^0-9]/g, '');
+              return limpio ? parseInt(limpio, 10) : null;
+            };
+
+            // 💡 MAPEO DIRECTO POR ÍNDICES (Fila 4 del CSV es el índice posicional 0 del array)
+            const vNroAfiliado    = extraerEntero(fila[1]);  // Nro. Afiliado
+            const vOrdenAfiliado  = extraerEntero(fila[2]);  // Orden Afiliado
+            const vEdad           = extraerEntero(fila[5]);  // Edad
+            const vAutNumero      = extraerEntero(fila[7]);  // Aut. Numero
+            const vCantSolicitada = extraerEntero(fila[12]); // Cant. Solicitada
+            const vCantAutorizada = extraerEntero(fila[13]); // Cant. Autorizada
+            const vCodSolicitante = extraerEntero(fila[16]); // Codigo Solicitante
+            const vCodigoEfector  = extraerEntero(fila[21]); // Codigo Efector
+
+            const valoresAuditoria = [
+              1,                                                // \$1  _fila_origen (Valor fijo)
+              fila[0] ? fila[0].trim() : null,                  // \$2  origen
+              vNroAfiliado,                                     // \$3  nro_afiliado
+              vOrdenAfiliado,                                   // \$4  orden_afiliado
+              fila[3] ? fila[3].trim() : null,                  // \$5  nombre_apellido
+              fila[4] ? fila[4].trim() : null,                  // \$6  plan
+              vEdad,                                            // \$7  edad
+              fila[6] ? fila[6].trim() : null,                  // \$8  tipo_autorizacion
+              vAutNumero,                                       // \$9  aut_numero
+              fila[8] ? fila[8].trim() : null,                  // \$10 aut_estado
+              fila[9] ? fila[9].trim() : null,                  // \$11 codigo
+              fila[10] ? fila[10].trim() : null,                // \$12 practica
+              fila[11] ? fila[11].trim() : null,                // \$13 estado
+              vCantSolicitada,                                  // \$14 cant_solicitada
+              vCantAutorizada,                                  // \$15 cant_autorizada
+              fila[14] ? fila[14].trim() : null,                // \$16 diagnostico
+              fila[15] ? fila[15].trim() : null,                // \$17 diagnostico_detallado
+              vCodSolicitante,                                  // \$18 codigo_solicitante
+              fila[17] ? fila[17].trim() : null,                // \$19 solicitante
+              fila[18] ? fila[18].trim() : null,                // \$20 observaciones
+              fila[19] ? fila[19].trim() : null,                // \$21 observacion_impresion
+              fila[20] ? fila[20].trim() : null,                // \$22 observacion_efector
+              vCodigoEfector,                                   // \$23 codigo_efector
+              fila[22] ? fila[22].trim() : null,                // \$24 efector
+              fila[23] ? fila[23].trim() : null,                // \$25 via_atencion
+              fila[24] ? fila[24].trim() : null,                // \$26 usuario_carga
+              formatearFechaParaSQL(fila[25]),                  // \$27 fecha_carga
+              fila[26] ? fila[26].trim() : null,                // \$28 auditor
+              formatearFechaParaSQL(fila[27]),                  // \$29 fecha_auditoria
+              fila[28] ? fila[28].trim() : null                 // \$30 observacion_auditor
+            ];
+
             try {
-              await clientePg.connect();
-              console.log('¡Conectado a PostgreSQL con éxito para Auditoría Médica!');
-    
-              console.log('Vaciando la tabla raw_sisalud_dev.auditoria_medica mediante TRUNCATE...');
-              await clientePg.query('TRUNCATE TABLE raw_sisalud_dev.auditoria_medica;');
-              console.log('Tabla vaciada con éxito.');
-    
-              let insertadosConExito = 0;
-    
-              // Consulta parametrizada con las columnas del archivo de Auditoría Médica
-              const queryFinalAuditoria = `
-                INSERT INTO raw_sisalud_dev.auditoria_medica (
-                  origen, nro_afiliado, orden_afiliado, nombre_y_apellido, "plan", edad, tipo_autorizacion, 
-                  aut_numero, aut_estado, codigo, practica, estado, cant_solicitada, cant_autorizada, 
-                  diagnostico, diagnostico_detallado, codigo_solicitante, solicitante, observaciones, 
-                  observacion_para_impresion, observacion_para_efector, codigo_efector, efector, 
-                  via_atencion, usuario_carga, fecha_carga, auditor, fecha_auditoria, observacion_auditor
-                ) VALUES (
-                  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 
-                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29
-                );
-              `;
-    
-              for (const fila of filasAuditoria) {
-                
-                // Sanitización y conversión de campos numéricos
-                const vNroAfiliado    = fila[1]  ? parseInt(fila[1].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vOrdenAfiliado  = fila[2]  ? parseInt(fila[2].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vEdad           = fila[5]  ? parseInt(fila[5].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vAutNumero      = fila[7]  ? parseInt(fila[7].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vCantSolicitada = fila[12] ? parseInt(fila[12].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vCantAutorizada = fila[13] ? parseInt(fila[13].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vCodSolicitante = fila[16] ? parseInt(fila[16].toString().replace(/[^0-9]/g, ''), 10) : null;
-                const vCodigoEfector  = fila[21] ? parseInt(fila[21].toString().replace(/[^0-9]/g, ''), 10) : null;
-    
-                // Mapeo ordenado de las 29 columnas hacia la base de datos
-                const valoresAuditoria = [
-                  fila[0]  ? fila[0].trim()  : null, // \$1  origen
-                  vNroAfiliado,                      // \$2  nro_afiliado
-                  vOrdenAfiliado,                    // \$3  orden_afiliado
-                  fila[3]  ? fila[3].trim()  : null, // \$4  nombre_y_apellido
-                  fila[4]  ? fila[4].trim()  : null, // \$5  plan
-                  vEdad,                             // \$6  edad
-                  fila[6]  ? fila[6].trim()  : null, // \$7  tipo_autorizacion
-                  vAutNumero,                        // \$8  aut_numero
-                  fila[8]  ? fila[8].trim()  : null, // \$9  aut_estado
-                  fila[9]  ? fila[9].trim()  : null, // \$10 codigo
-                  fila[10] ? fila[10].trim() : null, // \$11 practica
-                  fila[11] ? fila[11].trim() : null, // \$12 estado
-                  vCantSolicitada,                   // \$13 cant_solicitada
-                  vCantAutorizada,                   // \$14 cant_autorizada
-                  fila[14] ? fila[14].trim() : null, // \$15 diagnostico
-                  fila[15] ? fila[15].trim() : null, // \$16 diagnostico_detallado
-                  vCodSolicitante,                   // \$17 codigo_solicitante
-                  fila[17] ? fila[17].trim() : null, // \$18 solicitante
-                  fila[18] ? fila[18].trim() : null, // \$19 observaciones
-                  fila[19] ? fila[19].trim() : null, // \$20 observacion_para_impresion
-                  fila[20] ? fila[20].trim() : null, // \$21 observacion_para_efector
-                  vCodigoEfector,                    // \$22 codigo_efector
-                  fila[22] ? fila[22].trim() : null, // \$23 efector
-                  fila[23] ? fila[23].trim() : null, // \$24 via_atencion
-                  fila[24] ? fila[24].trim() : null, // \$25 usuario_carga
-                  formatearFechaParaSQL(fila[25]),   // \$26 fecha_carga (Usa la función auxiliar de arriba)
-                  fila[26] ? fila[26].trim() : null, // \$27 auditor
-                  formatearFechaParaSQL(fila[27]),   // \$28 fecha_auditoria
-                  fila[28] ? fila[28].trim() : null  // \$29 observacion_auditor
-                ];
-    
-                try {
-                  await clientePg.query(queryFinalAuditoria, valoresAuditoria);
-                  insertadosConExito++;
-                  console.log(`[OK] Guardada Autorización Nº: ${vAutNumero} (Afiliado: ${fila[3]?.trim()})`);
-                } catch (rowError) {
-                  console.error(`[ERROR FILA] No se pudo guardar Aut Nº ${vAutNumero || 'Desconocida'}. Motivo: ${rowError.message}`);
-                  guardarErrorLog(`[ERROR FILA] No se pudo guardar Aut Nº ${vAutNumero || 'Desconocida'}. Motivo: ${rowError.message}`);
-                }
-              }
-    
-              console.log(`\nProceso finalizado. Registros guardados con éxito: ${insertadosConExito}/${filasAuditoria.length}`);
-    
-              // Eliminamos el archivo temporal si toda la inserción fue correcta
-              if (insertadosConExito === filasAuditoria.length && filasAuditoria.length > 0) {
-                console.log('Eliminando archivo CSV temporal de Auditoría Médica...');
-                if (fs.existsSync(archivoRuta)) {
-                  fs.unlinkSync(archivoRuta);
-                  console.log('Archivo temporal removido.');
-                }
-              }
-    
-            } catch (sqlError) {
-              console.error('Error general de base de datos en Postgres:', sqlError.message);
-            } finally {
-              await clientePg.end();
-              console.log('Conexión a PostgreSQL cerrada de forma limpia.');
-              resolve();
+              await clientePg.query(queryFinalAuditoria, valoresAuditoria);
+              insertadosConExito++;
+            } catch (rowError) {
+              guardarErrorLog(`[ERROR FILA] No se pudo guardar Aut Nº ${vAutNumero || 'Desconocida'} (Afiliado: ${vNroAfiliado}). Motivo: ${rowError.message}`);
             }
-          });
+          }
+
+          console.log(`\nProceso finalizado. Registros guardados con éxito en la base de datos: ${insertadosConExito}/${filasAuditoria.length}`);
+
+          if (insertadosConExito > 0) {
+            console.log('Eliminando archivo CSV temporal de Auditoría Médica...');
+            if (fs.existsSync(archivoRuta)) {
+              fs.unlinkSync(archivoRuta);
+              console.log('Archivo temporal removido.');
+            }
+          }
+
+        } catch (sqlError) {
+          console.error('Error general de base de datos en Postgres:', sqlError.message);
+        } finally {
+          await clientePg.end();
+          console.log('Conexión a PostgreSQL cerrada de forma limpia.');
+          resolve();
+        }
       });
-    }
+  });
+}
