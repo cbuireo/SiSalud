@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  ospat_playwright_cron:
+    build: .
+    container_name: ospat_automation_container
+    restart: always
+    # Sincronizamos la zona horaria de tu máquina local con el contenedor
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
+    volumes:
+      # 💡 VOLUMEN COMPARTIDO: Vincula una carpeta local con la de descargas del contenedor.
+      # Así podés ver o auditar desde afuera los archivos CSV que baja Playwright.
+      - ./descargas_locales:/descargas
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

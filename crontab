@@ -1,0 +1,15 @@
+# --------------------------------------------------------------------------
+# Configuración del Cron para el Contenedor de Automatización
+# IMPORTANTE: Los horarios están basados en la hora interna del contenedor (UTC)
+# --------------------------------------------------------------------------
+
+# 1. Borrado de tablas y temporales (Todos los días a las 02:00 AM)
+0 15 * * * /bin/bash /app/borra.sh >> /var/log/cron.log 2>&1
+
+# 2. Login y Descarga con Playwright (Todos los días a las 02:15 AM - Da 45 min de margen)
+15 15 * * * /bin/bash /app/genera.sh >> /var/log/cron.log 2>&1
+
+# 3. Lectura del CSV punto y coma e inserción en Postgres (Todos los días a las 03:00 AM)
+30 15 * * * /bin/bash /app/inserta.sh >> /var/log/cron.log 2>&1
+
+# ⚠️ OBLIGATORIO: Dejar una línea vacía al final de este archivo para que Cron no lo ignore.

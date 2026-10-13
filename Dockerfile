@@ -1,4 +1,3 @@
-# Usamos la imagen oficial de Playwright que ya viene con Node.js y navegadores listos
 FROM ://microsoft.com
 
 # Instalar Cron y el cliente de PostgreSQL por si tus scripts necesitan ejecutar comandos psql directos
@@ -16,8 +15,8 @@ RUN npm install
 # Copiar todos tus scripts de Playwright y las automatizaciones al contenedor
 COPY . .
 
-# Dar permisos de ejecución al script principal de comandos
-RUN chmod +x /app/comandos.sh
+# Otorgamos permisos de ejecución a todos los scripts .sh que están en la raíz
+RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh
 
 # Copiar la configuración del Cron al directorio del sistema
 COPY crontab /etc/cron.d/playwright-cron
@@ -30,3 +29,5 @@ RUN touch /var/log/cron.log
 
 # Comando por defecto: inicia el servicio cron en primer plano e imprime los logs continuamente
 CMD ["cron", "-f"]
+
+
