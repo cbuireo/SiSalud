@@ -29,5 +29,3 @@ RUN touch /var/log/cron.log
 
 # Comando por defecto: inicia el servicio cron en primer plano e imprime los logs continuamente
 CMD ["cron", "-f"]
-
-
