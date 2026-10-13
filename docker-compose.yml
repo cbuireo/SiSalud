@@ -2,16 +2,28 @@ version: '3.8'
 
 services:
   ospat_playwright_cron:
-    build: .
     container_name: ospat_automation_container
     restart: always
-    # Sincronizamos la zona horaria de tu máquina local con el contenedor
+    build:
+      context: .
+      # 💡 SOLUCIÓN DEFINITIVA: Escribimos el Dockerfile en línea adentro del compose.
+      # Así no lee el archivo físico "congelado" en la partición /media/windows/.
+      dockerfile_inline: |
+        FROM ://microsoft.com
+        RUN apt-get update && apt-get install -y cron postgresql-client && rm -rf /var/lib/apt/lists/*
+        WORKDIR /app
+        COPY package*.json ./
+        RUN npm install
+        COPY . .
+        RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh
+        COPY crontab /etc/cron.d/playwright-cron
+        RUN chmod 0644 /etc/cron.d/playwright-cron && crontab /etc/cron.d/playwright-cron
+        RUN touch /var/log/cron.log
+        CMD ["cron", "-f"]
     environment:
       - TZ=America/Argentina/Buenos_Aires
     volumes:
-      # 💡 VOLUMEN COMPARTIDO: Vincula una carpeta local con la de descargas del contenedor.
-      # Así podés ver o auditar desde afuera los archivos CSV que baja Playwright.
-      - ./descargas_locales:/descargas
+      - ./descargas_locales:/app/descargas
     logging:
       driver: "json-file"
       options:
