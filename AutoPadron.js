@@ -34,7 +34,7 @@ function formatearFechaParaSQL(fechaStr) {
   
   // 1. Iniciar el navegador en modo visible
   const browser = await chromium.launch({ 
-    headless: false, // Mantener en false para ver la ventana en VS Code
+    headless: true, // Mantener en false para ver la ventana en VS Code
     slowMo: 100 
   });
   

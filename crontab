@@ -6,12 +6,12 @@ TZ=America/Argentina/Buenos_Aires
 # M   H   DOM MON DOW USER  COMMAND
 # --------------------------------------------------------------------------
 # 1. Borrado de tablas y temporales (Todos los días a las 02:00 AM)
-0 2 * * * root /bin/bash /app/borra.sh >> /var/log/cron.log 2>&1
+10 12 * * * /bin/bash /app/borra.sh >> /var/log/cron.log 2>&1
 
 # 2. Login y Descarga con Playwright (Todos los días a las 02:15 AM)
-15 2 * * * root /bin/bash /app/genera.sh >> /var/log/cron.log 2>&1
+20 12 * * * /bin/bash /app/genera.sh >> /var/log/cron.log 2>&1
 
 # 3. Lectura del CSV punto y coma e inserción en Postgres (Todos los días a las 03:00 AM)
-0 3 * * * root /bin/bash /app/inserta.sh >> /var/log/cron.log 2>&1
+0 13 * * * /bin/bash /app/inserta.sh >> /var/log/cron.log 2>&1
 
 # ⚠️ OBLIGATORIO: Dejá un salto de línea (un Enter) justo acá abajo para finalizar.
