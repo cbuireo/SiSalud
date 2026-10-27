@@ -1,4 +1,0 @@
-[13/10/2026, 03:30:34] ERROR EN FLUJO BORRADO: locator.isVisible: Target page, context or browser has been closed
-Call log:
-[2m    - checking visibility of locator('input[name="vDOWNLOAD_0001_DELETE"], input[name="vDELETE_0001"], #vDELETE_0001').first()[22m
-
