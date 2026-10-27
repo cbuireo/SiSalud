@@ -1,4 +1,4 @@
-FROM ://microsoft.com
+FROM mcr.microsoft.com/playwright:v1.49.0-noble
 
 # Instalar dependencias del sistema operativo (Cron y cliente Postgres)
 RUN apt-get update && apt-get install -y cron postgresql-client && rm -rf /var/lib/apt/lists/*
@@ -19,7 +19,7 @@ COPY . .
 # Otorgamos permisos estrictos de ejecución a los scripts de automatización
 RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh
 
-# 💡 SOLUCIÓN CRON: Copiamos la configuración directamente al archivo crontab del sistema
+# Copiamos la configuración directamente al archivo crontab del sistema para que cron arranque automático
 COPY crontab /etc/crontab
 
 # Aplicamos los permisos requeridos por el demonio de Linux sobre el archivo de tareas
@@ -28,6 +28,5 @@ RUN chmod 0644 /etc/crontab && crontab /etc/crontab
 # Crear el archivo de log para que cron pueda escribir en él
 RUN touch /var/log/cron.log
 
-# 💡 COMANDO DE ARRANQUE FORZADO: Iniciamos el servicio cron de forma nativa en primer plano 
-# limpiando variables previas y redirigiendo la salida
+# Iniciamos el servicio cron de forma nativa en primer plano limpiando variables previas
 CMD ["cron", "-f", "-L", "1"]

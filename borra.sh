@@ -2,8 +2,10 @@
 export HOME=/root
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-echo "🧹 [$(date)] - Iniciando el grupo de BORRADO..."
-node AutoAuditoriaMedicaBorra.js
-node AutoPadronBorra.js
-node AutoPadronBorraInactivos.js
+cd /app
+
+echo "🧹 [$(date)] - Iniciando BORRADO desde CRON..."
+/usr/local/bin/node AutoAuditoriaMedicaBorra.js >> /var/log/cron.log 2>&1
+/usr/local/bin/node AutoPadronBorra.js >> /var/log/cron.log 2>&1
+/usr/local/bin/node AutoPadronBorraInactivos.js >> /var/log/cron.log 2>&1
 echo "🧹 [$(date)] - Borrado finalizado."
