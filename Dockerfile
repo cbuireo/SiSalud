@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/playwright:v1.49.0-noble
 # Instalar dependencias del sistema operativo (Cron y cliente Postgres)
 RUN apt-get update && apt-get install -y cron postgresql-client && rm -rf /var/lib/apt/lists/*
 
+
 # Definir directorio de trabajo aislado
 WORKDIR /app
 
