@@ -14,4 +14,5 @@ TZ=America/Argentina/Buenos_Aires
 # 3. Lectura del CSV punto y coma e inserción en Postgres (Todos los días a las 22:00)
 0 22 * * * /bin/bash /app/inserta.sh >> /var/log/cron.log 2>&1
 
-# ⚠️ OBLIGATORIO: Dejá un salto de línea (un Enter) justo acá abajo para finalizar.
+# ⚠️ OBLIGATORIO: Asegurate de dejar un renglón completamente vacío acá abajo.
+

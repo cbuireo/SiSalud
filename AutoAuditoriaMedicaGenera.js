@@ -70,7 +70,7 @@ function formatearFechaParaSQL(fechaStr) {
     // PASO 6.1: Hacer CLIC real en el menú principal "Auditoria Médica"
     // --------------------------------------------------------------------------
     const menuAuditoriaMedica = page.locator('a[href="./wwautorizacion"]').first();
-    await menuAuditoriaMedica.waitFor({ state: 'visible', timeout: 10000 });
+    await menuAuditoriaMedica.waitFor({ state: 'visible', timeout: 30000 });
     
     console.log('Haciendo clic físico en "Auditoria Médica" para forzar el despliegue...');
     // Cambiamos hover por click forzado para asegurar que se abra la primera lista correcta

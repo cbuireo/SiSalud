@@ -1,5 +1,5 @@
 #!/bin/bash
-export HOME=/root
+export HOME=/home/buireoc@OSPAT.ORG/Documentos/SiSaludInformesAuditoriaMedica
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 cd /app
