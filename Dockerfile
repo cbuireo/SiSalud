@@ -1,33 +1,31 @@
+# Imagen base oficial de Playwright (Ubuntu 24.04 "noble" con Node.js)
 FROM mcr.microsoft.com/playwright:v1.49.0-noble
 
-# Instalar dependencias del sistema operativo (Cron y cliente Postgres)
-RUN apt-get update && apt-get install -y cron postgresql-client && rm -rf /var/lib/apt/lists/*
+ENV DEBIAN_FRONTEND=noninteractive \
+    TZ=America/Argentina/Buenos_Aires \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
+# Cron, cliente de Postgres (para diagnóstico) y zona horaria
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends cron postgresql-client tzdata \
+ && ln -snf /usr/share/zoneinfo/America/Argentina/Buenos_Aires /etc/localtime && echo America/Argentina/Buenos_Aires > /etc/timezone \
+ && rm -rf /var/lib/apt/lists/*
 
-# Definir directorio de trabajo aislado
 WORKDIR /app
 
-# Copiar archivos de empaquetado para instalar librerías de forma nativa en Linux
+# Dependencias exactas del package-lock.json (playwright 1.63.0, pg, fast-csv)
 COPY package*.json ./
-RUN npm install
+RUN npm ci --omit=dev
 
-# Descargar e instalar los binarios exactos de Chromium con sus dependencias
+# Chromium de la MISMA versión que la librería instalada (la imagen trae la de 1.49)
 RUN npx playwright install --with-deps chromium
 
-# Copiar el resto del código fuente del proyecto
+# Código fuente (node_modules, .git y descargas quedan afuera por .dockerignore)
 COPY . .
 
-# Otorgamos permisos estrictos de ejecución a los scripts de automatización
-RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh
+RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh \
+ && crontab /app/crontab \
+ && touch /var/log/cron.log
 
-# Copiamos la configuración directamente al archivo crontab del sistema para que cron arranque automático
-COPY crontab /etc/crontab
-
-# Aplicamos los permisos requeridos por el demonio de Linux sobre el archivo de tareas
-RUN chmod 0644 /etc/crontab && crontab /etc/crontab
-
-# Crear el archivo de log para que cron pueda escribir en él
-RUN touch /var/log/cron.log
-
-# Iniciamos el servicio cron de forma nativa en primer plano limpiando variables previas
-CMD ["cron", "-f", "-L", "1"]
+# Cron en segundo plano y el log a la salida estándar para verlo con "docker logs"
+CMD ["bash", "-c", "cron && exec tail -n 0 -F /var/log/cron.log"]

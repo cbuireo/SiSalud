@@ -1,29 +1,51 @@
-version: '3.8'
-
 services:
   ospat_playwright_cron:
     container_name: ospat_automation_container
     restart: always
     build:
       context: .
-      # 💡 SOLUCIÓN DEFINITIVA: Escribimos el Dockerfile en línea adentro del compose.
-      # Así no lee el archivo físico "congelado" en la partición /media/windows/.
+      # 💡 Dockerfile en línea dentro del compose (así no lee el archivo físico "congelado"
+      # en la partición /media/windows/). Es idéntico al archivo Dockerfile del proyecto:
+      # si cambiás uno, cambiá el otro.
       dockerfile_inline: |
-        FROM ://microsoft.com
-        RUN apt-get update && apt-get install -y cron postgresql-client && rm -rf /var/lib/apt/lists/*
+        # Imagen base oficial de Playwright (Ubuntu 24.04 "noble" con Node.js)
+        FROM mcr.microsoft.com/playwright:v1.49.0-noble
+
+        ENV DEBIAN_FRONTEND=noninteractive \
+            TZ=America/Argentina/Buenos_Aires \
+            PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+        # Cron, cliente de Postgres (para diagnóstico) y zona horaria
+        RUN apt-get update \
+         && apt-get install -y --no-install-recommends cron postgresql-client tzdata \
+         && ln -snf /usr/share/zoneinfo/America/Argentina/Buenos_Aires /etc/localtime && echo America/Argentina/Buenos_Aires > /etc/timezone \
+         && rm -rf /var/lib/apt/lists/*
+
         WORKDIR /app
+
+        # Dependencias exactas del package-lock.json (playwright 1.63.0, pg, fast-csv)
         COPY package*.json ./
-        RUN npm install
+        RUN npm ci --omit=dev
+
+        # Chromium de la MISMA versión que la librería instalada (la imagen trae la de 1.49)
+        RUN npx playwright install --with-deps chromium
+
+        # Código fuente (node_modules, .git y descargas quedan afuera por .dockerignore)
         COPY . .
-        RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh
-        COPY crontab /etc/cron.d/playwright-cron
-        RUN chmod 0644 /etc/cron.d/playwright-cron && crontab /etc/cron.d/playwright-cron
-        RUN touch /var/log/cron.log
-        CMD ["cron", "-f"]
+
+        RUN chmod +x /app/borra.sh /app/genera.sh /app/inserta.sh \
+         && crontab /app/crontab \
+         && touch /var/log/cron.log
+
+        # Cron en segundo plano y el log a la salida estándar para verlo con "docker logs"
+        CMD ["bash", "-c", "cron && exec tail -n 0 -F /var/log/cron.log"]
     environment:
       - TZ=America/Argentina/Buenos_Aires
     volumes:
+      # CSV descargados y errores.txt de respaldo quedan en el host
       - ./descargas_locales:/app/descargas
+      # Configuración (URL, credenciales, base): se edita en el host sin reconstruir la imagen
+      - ./config.json:/app/config.json:ro
     logging:
       driver: "json-file"
       options:

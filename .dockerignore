@@ -1,0 +1,10 @@
+# No copiar a la imagen
+node_modules
+.git
+.vscode
+descargas
+descargas_locales
+errores.txt
+*.code-workspace
+CONTEXTO.md
+config.json

@@ -8,10 +8,10 @@ TZ=America/Argentina/Buenos_Aires
 # 1. Borrado de tablas y temporales (Todos los días a las 21:00)
 0 21 * * * /bin/bash /app/borra.sh >> /var/log/cron.log 2>&1
 
-# 2. Login y Descarga con Playwright (Todos los días a las 21:30)
+# 2. Login y genera con Playwright (Todos los días a las 21:30)
 30 21 * * * /bin/bash /app/genera.sh >> /var/log/cron.log 2>&1
 
-# 3. Lectura del CSV punto y coma e inserción en Postgres (Todos los días a las 22:00)
+# 3. Descarga, lectura del CSV punto y coma e inserción en Postgres (Todos los días a las 22:00)
 0 22 * * * /bin/bash /app/inserta.sh >> /var/log/cron.log 2>&1
 
 # ⚠️ OBLIGATORIO: Asegurate de dejar un renglón completamente vacío acá abajo.

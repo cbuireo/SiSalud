@@ -75,7 +75,8 @@ Todo loguea a `/var/log/cron.log`; los errores por fila van a `/app/errores.txt`
 > Estado: 1 ✅ corregido (inserta.sh ahora llama a AutoAuditoriaMedica.js / AutoPadron.js / AutoPadronInactivos.js; confirmado por cron.log del 20/12 con MODULE_NOT_FOUND).
 > 2 ✅ timeout configurable. 4 ✅ transacción. 5 ⚠️ credenciales movidas a config.json, pero siguen en el historial de GitHub y en `Automatizacion.js` (legado): rotarlas.
 > 6 ✅ tabla de errores. 8 ✅ el CSV sólo se borra si entró todo. 9 ✅ tope de borrados. 10 ✅ exit code. Además se corrigió en padrón inactivos el tipo de `cuit_titular`, `tipo_relacion_laboral` (quedaba NaN) y la limpieza de `fecha_inicio_prestaciones`.
-> Pendientes: 3 (rango creciente de auditoría), 7 (decimales "1,00"→100), 11, 12, 13, 14.
+> 11, 12, 13 ✅ (21/12): compose con Dockerfile en línea corregido e idéntico a `Dockerfile`, `npm ci` + Chromium de Playwright 1.63, crontab instalado sólo con `crontab`, `.dockerignore`, `config.json` montado como volumen, `docker logs` muestra cron.log. Pasos de despliegue en `DEPLOY.md`.
+> Pendientes: 3 (rango creciente de auditoría), 7 (decimales "1,00"→100), 14.
 
 ### Críticos
 1. **`inserta.sh` llama a scripts que no existen**: `AutoAuditoriaMedicaInserta.js`, `AutoPadronInserta.js`,

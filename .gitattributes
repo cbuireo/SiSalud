@@ -1,0 +1,10 @@
+# Forzar finales de línea Linux (LF) en lo que corre dentro del contenedor,
+# aunque se edite y commitee desde Windows.
+*.sh              text eol=lf
+crontab           text eol=lf
+Dockerfile        text eol=lf
+.dockerignore     text eol=lf
+*.yml             text eol=lf
+*.js              text eol=lf
+*.json            text eol=lf
+*.sql             text eol=lf
