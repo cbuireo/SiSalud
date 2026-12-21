@@ -1,0 +1,34 @@
+{
+  "_comentario": "Plantilla. Copiar como config.json y completar. config.json no se sube a git.",
+  "sisalud": {
+    "url": "https://login.sisaludevo1.com.ar/sisaludevo/servlet/sisalud",
+    "usuario": "USUARIO@LOCATARIO",
+    "password": "CAMBIAR"
+  },
+  "postgres": {
+    "host": "10.100.52.10",
+    "port": 5432,
+    "database": "ospatdb",
+    "user": "USUARIO_PG",
+    "password": "CAMBIAR",
+    "esquema": "raw_sisalud_dev",
+    "tablaErrores": "errores_proceso"
+  },
+  "navegador": {
+    "headless": true,
+    "slowMo": 100
+  },
+  "timeouts": {
+    "descargaMs": 600000
+  },
+  "auditoriaMedica": {
+    "fechaDesde": "13/04/2026"
+  },
+  "limites": {
+    "maxBorradosPorCorrida": 200
+  },
+  "rutas": {
+    "descargas": "descargas",
+    "logErrores": "descargas/errores.txt"
+  }
+}

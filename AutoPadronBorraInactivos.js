@@ -1,63 +1,22 @@
-// librerias necesarias
-const fs = require('fs');
-const csv = require('fast-csv');
-const { Client } = require('pg'); // 💡 Cambiado a PostgreSQL para tu nueva infraestructura
-const { chromium } = require('playwright');
-const path = require('path');
-// Función para guardar errores en un archivo de texto plano
-function guardarErrorLog(mensaje) {
-  const rutaLog = path.join(__dirname, 'errores.txt');
-  const timestamp = new Date().toLocaleString('es-AR', { timeZone: 'America/Buenos_Aires' });
-  const lineaLog = `[${timestamp}] ${mensaje}\n`;
-  
-  // Escribe la línea al final del archivo de forma síncrona para asegurar el registro inmediato
-  fs.appendFileSync(rutaLog, lineaLog, 'utf8');
-}
+// librerias necesarias: todo sale de config.json a través de comun.js
+const { config, registrarError, iniciarNavegador, loginSiSalud } = require('./comun');
 
-function formatearFechaParaSQL(fechaStr) {
-  if (!fechaStr || fechaStr.trim() === '' || (fechaStr.includes('/') && fechaStr.replace(/[\/\s:]/g, '') === '0000')) return null;
-  
-  const fechaLimpia = fechaStr.trim().split(' ')[0];
-  const partes = fechaLimpia.split(/[\/-]/);
-  
-  if (partes.length === 3) {
-    const dia = partes[0].padStart(2, '0');
-    const mes = partes[1].padStart(2, '0');
-    const anio = partes[2];
-    if (anio.length === 4) return `${anio}-${mes}-${dia}`;
-  }
-  return null;
-}
+const PROCESO = 'PadronInactivos-Borra';
 
 (async () => {
-  let rutaDestino = ''; 
-  
-  // 1. Iniciar el navegador en modo visible
-  const browser = await chromium.launch({ 
-    headless: true, // Mantener en false para ver la ventana en VS Code
-    slowMo: 100 
-  });
-  
-  const context = await browser.newContext();
-  const page = await context.newPage();
+  let etapa = 'inicio';
+  let browser;
 
   try {
-    console.log('Navegador iniciado. Yendo a la página de login...');
+    const navegador = await iniciarNavegador();
+    browser = navegador.browser;
+    const page = navegador.page;
 
-    // 2. Navegar a la URL del sitio
-    await page.goto('https://login.sisaludevo1.com.ar/sisaludevo/servlet/sisalud');
+    // Login (URL y credenciales en config.json)
+    etapa = 'login';
+    await loginSiSalud(page);
 
-    // 3. Completar el formulario de inicio de sesión
-    await page.locator('#W0026vUSUARIOYLOCATARIO').fill('BUIREOC@OSPAT');
-    await page.locator('#W0026vPASS').fill('Dodgegtx1971.!');
-
-    console.log('Credenciales ingresadas. Haciendo clic en iniciar sesión...');
-
-    // 4. Hacer clic en el botón de ingresar
-    await page.locator('input[name="W0026BUTTON2"]').click();
-
-    // 5. Esperar a que cargue el Home
-    await page.waitForLoadState('networkidle'); 
+    etapa = 'navegacion';
 
 
 
@@ -115,6 +74,7 @@ function formatearFechaParaSQL(fechaStr) {
     await page.locator('input[name="SEARCHBUTTON"]').click({ force: true }); 
     await page.waitForLoadState('networkidle');
 
+    etapa = 'borrado';
     console.log('Resultados cargados. Activando el interceptor de confirmaciones...');
     await page.waitForTimeout(2000);
 
@@ -136,6 +96,11 @@ function formatearFechaParaSQL(fechaStr) {
       // Verificamos si el botón de la primera fila está presente e interactuable
       const existeRegistro = await botonBorrarFila1.isVisible();
 
+      // Tope de seguridad: si un registro no se puede borrar, el loop no queda infinito
+      if (existeRegistro && contadorBorrados >= config.limites.maxBorradosPorCorrida) {
+        throw new Error(`Se alcanzó el máximo de ${config.limites.maxBorradosPorCorrida} borrados por corrida y la grilla sigue con registros`);
+      }
+
       if (existeRegistro) {
         contadorBorrados++;
         console.log(`\n[PROCESO] Intentando borrar el registro número ${contadorBorrados}...`);
@@ -156,9 +121,9 @@ function formatearFechaParaSQL(fechaStr) {
 
   } catch (error) {
     console.error('Error general durante el flujo de borrado:', error.message);
-    guardarErrorLog(`ERROR EN FLUJO BORRADO: ${error.message}`); //
+    await registrarError(PROCESO, etapa, error);
   } finally {
-    await browser.close(); //
+    if (browser) await browser.close();
     console.log('Navegador cerrado.'); //
   }
-})(); // 💡 Fin del script principal. Podés remover la función de Postgres si ya no la usás.
+})();

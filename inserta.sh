@@ -5,7 +5,7 @@ export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 cd /app
 
 echo "💾 [$(date)] - Iniciando INSERCIÓN desde CRON..."
-node AutoAuditoriaMedicaInserta.js >> /var/log/cron.log 2>&1
-node AutoPadronInserta.js >> /var/log/cron.log 2>&1
-node AutoPadronInsertaInactivos.js >> /var/log/cron.log 2>&1
+node AutoAuditoriaMedica.js >> /var/log/cron.log 2>&1
+node AutoPadron.js >> /var/log/cron.log 2>&1
+node AutoPadronInactivos.js >> /var/log/cron.log 2>&1
 echo "💾 [$(date)] - Inserción en Postgres finalizada."

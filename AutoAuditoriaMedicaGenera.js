@@ -1,63 +1,22 @@
-// librerias necesarias
-const fs = require('fs');
-const csv = require('fast-csv');
-const { Client } = require('pg'); // 💡 Cambiado a PostgreSQL para tu nueva infraestructura
-const { chromium } = require('playwright');
-const path = require('path');
-// Función para guardar errores en un archivo de texto plano
-function guardarErrorLog(mensaje) {
-  const rutaLog = path.join(__dirname, 'errores.txt');
-  const timestamp = new Date().toLocaleString('es-AR', { timeZone: 'America/Buenos_Aires' });
-  const lineaLog = `[${timestamp}] ${mensaje}\n`;
-  
-  // Escribe la línea al final del archivo de forma síncrona para asegurar el registro inmediato
-  fs.appendFileSync(rutaLog, lineaLog, 'utf8');
-}
+// librerias necesarias: todo sale de config.json a través de comun.js
+const { config, registrarError, iniciarNavegador, loginSiSalud } = require('./comun');
 
-function formatearFechaParaSQL(fechaStr) {
-  if (!fechaStr || fechaStr.trim() === '' || (fechaStr.includes('/') && fechaStr.replace(/[\/\s:]/g, '') === '0000')) return null;
-  
-  const fechaLimpia = fechaStr.trim().split(' ')[0];
-  const partes = fechaLimpia.split(/[\/-]/);
-  
-  if (partes.length === 3) {
-    const dia = partes[0].padStart(2, '0');
-    const mes = partes[1].padStart(2, '0');
-    const anio = partes[2];
-    if (anio.length === 4) return `${anio}-${mes}-${dia}`;
-  }
-  return null;
-}
+const PROCESO = 'AuditoriaMedica-Genera';
 
 (async () => {
-  let rutaDestino = ''; 
-  
-  // 1. Iniciar el navegador en modo visible
-  const browser = await chromium.launch({ 
-    headless: true, // Mantener en false para ver la ventana en VS Code
-    slowMo: 100 
-  });
-  
-  const context = await browser.newContext();
-  const page = await context.newPage();
+  let etapa = 'inicio';
+  let browser;
 
   try {
-    console.log('Navegador iniciado. Yendo a la página de login...');
+    const navegador = await iniciarNavegador();
+    browser = navegador.browser;
+    const page = navegador.page;
 
-    // 2. Navegar a la URL del sitio
-    await page.goto('https://login.sisaludevo1.com.ar/sisaludevo/servlet/sisalud');
+    // Login (URL y credenciales en config.json)
+    etapa = 'login';
+    await loginSiSalud(page);
 
-    // 3. Completar el formulario de inicio de sesión
-    await page.locator('#W0026vUSUARIOYLOCATARIO').fill('BUIREOC@OSPAT');
-    await page.locator('#W0026vPASS').fill('Dodgegtx1971.!');
-
-    console.log('Credenciales ingresadas. Haciendo clic en iniciar sesión...');
-
-    // 4. Hacer clic en el botón de ingresar
-    await page.locator('input[name="W0026BUTTON2"]').click();
-
-    // 5. Esperar a que cargue el Home
-    await page.waitForLoadState('networkidle'); 
+    etapa = 'navegacion';
 
 
 
@@ -111,6 +70,7 @@ function formatearFechaParaSQL(fechaStr) {
       // --------------------------------------------------------------------------
     // PASO 6.4: Generación Directa y Descarga del Nuevo Archivo Padrón
     // --------------------------------------------------------------------------
+    etapa = 'generacion';
     console.log('\n[PROCESO] Iniciando la generación del nuevo Padrón...');
     await page.waitForTimeout(1500);
 
@@ -149,15 +109,16 @@ function formatearFechaParaSQL(fechaStr) {
     // --- INTERACCIÓN CON LOS NUEVOS CONTROLES DE FECHA ---
     console.log('Completando rango de fechas para el reporte de auditoría...');
 
-    // 1. Fecha Desde: Fija en "13/04/2026"
+    // 1. Fecha Desde: configurable en config.json (auditoriaMedica.fechaDesde)
     const inputFechaDesde = contextoFormulario.locator('#vFECHADESDE');
     await inputFechaDesde.waitFor({ state: 'visible', timeout: 10000 });
     
-    console.log('Ingresando Fecha Desde fija: 13/04/2026');
+    const fechaDesde = config.auditoriaMedica.fechaDesde;
+    console.log(`Ingresando Fecha Desde: ${fechaDesde}`);
     await inputFechaDesde.click();
     await page.keyboard.press('Control+A');
     await page.keyboard.press('Backspace');
-    await inputFechaDesde.fill('13/04/2026');
+    await inputFechaDesde.fill(fechaDesde);
     await page.keyboard.press('Tab');
     await page.waitForTimeout(500);
 
@@ -191,9 +152,9 @@ function formatearFechaParaSQL(fechaStr) {
 
   } catch (error) {
     console.error('Error general durante el flujo de generación:', error.message);
-    guardarErrorLog(`ERROR EN FLUJO GENERACIÓN: ${error.message}`); //
+    await registrarError(PROCESO, etapa, error);
   } finally {
-    await browser.close(); //
+    if (browser) await browser.close();
     console.log('Navegador cerrado.'); //
   }
-})(); // 💡 Fin del script principal. Podés remover la función de Postgres si ya no la usás.
+})();

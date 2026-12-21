@@ -1,0 +1,7 @@
+# Credenciales: nunca al repositorio
+config.json
+
+# Archivos generados en ejecución
+descargas/
+descargas_locales/
+errores.txt
