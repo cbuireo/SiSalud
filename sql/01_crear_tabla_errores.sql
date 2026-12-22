@@ -5,7 +5,7 @@
 -- postgres.tablaErrores en config.json.
 -- ==========================================================================
 
-CREATE TABLE IF NOT EXISTS raw_sisalud_dev.errores_proceso (
+CREATE TABLE IF NOT EXISTS raw_sisalud.errores_proceso (
     id             bigserial    PRIMARY KEY,
     fecha_hora     timestamptz  NOT NULL DEFAULT now(),   -- cuándo falló
     proceso        varchar(100) NOT NULL,                 -- ej. AuditoriaMedica-Inserta, Padron-Genera
@@ -14,14 +14,14 @@ CREATE TABLE IF NOT EXISTS raw_sisalud_dev.errores_proceso (
     detalle        jsonb                                  -- archivo, n° de fila, registro que falló, código de error PG, etc.
 );
 
-COMMENT ON TABLE  raw_sisalud_dev.errores_proceso IS 'Errores de los procesos Playwright/Node de carga desde SiSalud';
-COMMENT ON COLUMN raw_sisalud_dev.errores_proceso.etapa   IS 'Paso del proceso en el que ocurrió el error';
-COMMENT ON COLUMN raw_sisalud_dev.errores_proceso.detalle IS 'JSON con archivo, fila_numero, total_filas, registro, codigo_pg, columna';
+COMMENT ON TABLE  raw_sisalud.errores_proceso IS 'Errores de los procesos Playwright/Node de carga desde SiSalud';
+COMMENT ON COLUMN raw_sisalud.errores_proceso.etapa   IS 'Paso del proceso en el que ocurrió el error';
+COMMENT ON COLUMN raw_sisalud.errores_proceso.detalle IS 'JSON con archivo, fila_numero, total_filas, registro, codigo_pg, columna';
 
 CREATE INDEX IF NOT EXISTS ix_errores_proceso_fecha
-    ON raw_sisalud_dev.errores_proceso (fecha_hora DESC);
+    ON raw_sisalud.errores_proceso (fecha_hora DESC);
 CREATE INDEX IF NOT EXISTS ix_errores_proceso_proceso_fecha
-    ON raw_sisalud_dev.errores_proceso (proceso, fecha_hora DESC);
+    ON raw_sisalud.errores_proceso (proceso, fecha_hora DESC);
 
 -- Si los scripts se conectan con un usuario distinto del dueño de la tabla:
 -- GRANT INSERT, SELECT ON raw_sisalud_dev.errores_proceso TO <usuario_app>;
