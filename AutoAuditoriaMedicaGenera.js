@@ -1,16 +1,17 @@
 // librerias necesarias: todo sale de config.json a través de comun.js
-const { config, registrarError, iniciarNavegador, loginSiSalud } = require('./comun');
+const { config, registrarError, iniciarNavegador, loginSiSalud, capturarEvidencia } = require('./comun');
 
 const PROCESO = 'AuditoriaMedica-Genera';
 
 (async () => {
   let etapa = 'inicio';
   let browser;
+  let page;
 
   try {
     const navegador = await iniciarNavegador();
     browser = navegador.browser;
-    const page = navegador.page;
+    page = navegador.page;
 
     // Login (URL y credenciales en config.json)
     etapa = 'login';
@@ -152,7 +153,7 @@ const PROCESO = 'AuditoriaMedica-Genera';
 
   } catch (error) {
     console.error('Error general durante el flujo de generación:', error.message);
-    await registrarError(PROCESO, etapa, error);
+    await registrarError(PROCESO, etapa, error, await capturarEvidencia(page, PROCESO));
   } finally {
     if (browser) await browser.close();
     console.log('Navegador cerrado.'); //

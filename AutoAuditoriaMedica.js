@@ -5,7 +5,7 @@
 // ==========================================================================
 const {
   config, texto, extraerEntero, fechaDMYaISO, registrarError, iniciarNavegador,
-  loginSiSalud, guardarDescarga, leerCsv, cargarEnTransaccion, borrarArchivo,
+  loginSiSalud, capturarEvidencia, guardarDescarga, leerCsv, cargarEnTransaccion, borrarArchivo,
 } = require('./comun');
 
 const PROCESO = 'AuditoriaMedica-Inserta';
@@ -61,12 +61,13 @@ const describirFila = (fila) => ({ aut_numero: texto(fila[7]), nro_afiliado: tex
 (async () => {
   let etapa = 'inicio';
   let browser;
+  let page;
   let rutaDestino = null;
 
   try {
     const navegador = await iniciarNavegador();
     browser = navegador.browser;
-    const page = navegador.page;
+    page = navegador.page;
 
     // 1. Login
     etapa = 'login';
@@ -129,7 +130,8 @@ const describirFila = (fila) => ({ aut_numero: texto(fila[7]), nro_afiliado: tex
     // Sólo borramos el CSV si se cargó todo; si falló queda para revisarlo
     if (ok) borrarArchivo(rutaDestino);
   } catch (error) {
-    await registrarError(PROCESO, etapa, error, rutaDestino ? { archivo: rutaDestino } : null);
+    const evidencia = await capturarEvidencia(page, PROCESO);
+    await registrarError(PROCESO, etapa, error, { ...evidencia, ...(rutaDestino ? { archivo: rutaDestino } : {}) });
   } finally {
     if (browser) await browser.close();
     console.log('Proceso finalizado.');

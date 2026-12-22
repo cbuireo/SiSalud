@@ -115,9 +115,20 @@ async function iniciarNavegador() {
 
 async function loginSiSalud(page) {
   console.log('Navegador iniciado. Yendo a la página de login...');
-  await page.goto(config.sisalud.url);
+  const respuesta = await page.goto(config.sisalud.url);
 
-  await page.locator('#W0026vUSUARIOYLOCATARIO').fill(config.sisalud.usuario);
+  // Si en vez del formulario de login llega otra página (bloqueo, error, aviso),
+  // el error dice cuál fue en lugar de un timeout genérico.
+  const campoUsuario = page.locator('#W0026vUSUARIOYLOCATARIO');
+  try {
+    await campoUsuario.waitFor({ state: 'visible', timeout: 30000 });
+  } catch (_) {
+    const titulo = await page.title().catch(() => '');
+    const textoPagina = ((await page.locator('body').innerText().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 300);
+    throw new Error(`No apareció el formulario de login. HTTP ${respuesta ? respuesta.status() : 'sin respuesta'} | URL: ${page.url()} | Título: "${titulo}" | Texto: "${textoPagina}"`);
+  }
+
+  await campoUsuario.fill(config.sisalud.usuario);
   await page.locator('#W0026vPASS').fill(config.sisalud.password);
 
   console.log('Credenciales ingresadas. Haciendo clic en iniciar sesión...');
@@ -125,6 +136,30 @@ async function loginSiSalud(page) {
 
   // Esperar a que cargue el Home
   await page.waitForLoadState('networkidle');
+}
+
+/**
+ * Ante un error, guarda captura de pantalla y HTML de la página en la carpeta
+ * de descargas y devuelve datos para el campo "detalle" de la tabla de errores.
+ */
+async function capturarEvidencia(page, proceso) {
+  if (!page || page.isClosed()) return {};
+  const evidencia = {};
+  try {
+    evidencia.url = page.url();
+    evidencia.titulo = await page.title();
+    const carpeta = path.resolve(__dirname, config.rutas.descargas, 'errores');
+    fs.mkdirSync(carpeta, { recursive: true });
+    const sello = new Date().toISOString().replace(/[:.]/g, '-');
+    const base = path.join(carpeta, `${proceso}_${sello}`);
+    await page.screenshot({ path: `${base}.png`, fullPage: true, timeout: 10000 });
+    fs.writeFileSync(`${base}.html`, await page.content(), 'utf8');
+    evidencia.captura = `${base}.png`;
+    evidencia.html = `${base}.html`;
+  } catch (e) {
+    evidencia.error_captura = e.message;
+  }
+  return evidencia;
 }
 
 // Guarda una descarga de Playwright en la carpeta de descargas y devuelve la ruta
@@ -235,6 +270,7 @@ module.exports = {
   registrarError,
   iniciarNavegador,
   loginSiSalud,
+  capturarEvidencia,
   guardarDescarga,
   leerCsv,
   cargarEnTransaccion,
